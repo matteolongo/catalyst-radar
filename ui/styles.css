@@ -150,7 +150,10 @@ footer { padding: 0 var(--gutter) 24px; }
 .card-head { margin-bottom: 12px; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
-.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; gap: 12px; margin: 16px 0; }
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: start; gap: 12px; margin: 16px 0; }
+/* Help text under one field must not push its control out of line; actions still sit on the control baseline. */
+.filter-grid > button, .filter-grid > .button-row { align-self: end; }
+.filter-grid [aria-invalid="true"] { border-color: var(--failure); box-shadow: 0 0 0 1px var(--failure); }
 .filter-grid label, .settings-form label { display: grid; gap: 4px; min-width: 0; }
 .filter-grid input, .filter-grid select, .settings-form input, .notebook-company input, .range-control select, #historyRange {
   width: 100%; min-width: 0; min-height: 40px; padding: 8px;
@@ -434,7 +437,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .documents-layout.has-selection { grid-template-columns: minmax(360px, .8fr) minmax(560px, 1.2fr); }
 .pipeline-layout.has-selection { grid-template-columns: minmax(0, 1fr); }
 .pipeline-layout.has-selection .pipeline-detail { grid-row: 1; }
-.pipeline-table .pill { white-space: nowrap; }
+.pipeline-table .pill, .documents-table .pill { white-space: nowrap; }
 .run-outcome-summary { padding: 12px; margin-block: 12px; border-radius: 8px; background: var(--panel-raised); }
 .run-outcome-summary p { margin: 6px 0; }
 .run-metadata { margin-block: 16px; }
