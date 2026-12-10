@@ -34,7 +34,12 @@ abstract class PostgresIntegrationTest {
         val postgres: PostgreSQLContainer<*> =
             PostgreSQLContainer(
                 DockerImageName.parse("pgvector/pgvector:pg18").asCompatibleSubstituteFor("postgres"),
-            ).apply { start() }
+            ).apply {
+                // Every cached Spring context keeps its own Hikari pool open on this one server;
+                // the default 100 connections runs out once the suite holds ~10 distinct contexts.
+                withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300")
+                start()
+            }
 
         @JvmStatic
         @DynamicPropertySource
