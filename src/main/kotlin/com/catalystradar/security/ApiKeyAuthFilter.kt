@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
+import org.springframework.web.util.UrlPathHelper
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -35,7 +36,8 @@ class ApiKeyAuthFilter(
         response: HttpServletResponse,
         chain: FilterChain,
     ) {
-        val path = request.requestURI
+        // Match on the decoded, ;param-stripped path MVC routes on: the raw URI let /internal;x/... skip the admin key.
+        val path = UrlPathHelper.defaultInstance.getPathWithinApplication(request)
         if (path == "/internal/operations" || path.startsWith("/internal/operations/")) {
             response.setHeader("Cache-Control", "no-store")
         }
