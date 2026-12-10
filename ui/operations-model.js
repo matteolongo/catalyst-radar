@@ -122,6 +122,16 @@
     }
   }
 
+  function formatDuration(ms) {
+    var value = Number(ms);
+    if (ms == null || !Number.isFinite(value) || value < 0) return 'Unknown';
+    if (value < 1000) return Math.round(value) + ' ms';
+    if (value < 59950) return (value / 1000).toFixed(1) + ' s';
+    var seconds = Math.round(value / 1000);
+    return Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
+  }
+
   window.CatalystOperationsModel = Object.freeze({ documentQuery: documentQuery, modelQuery: modelQuery, modelSummaryQuery: modelSummaryQuery,
-    mergePage: mergePage, utcThroughDate: utcThroughDate, formatKnownCost: formatKnownCost, signalRoute: signalRoute });
+    mergePage: mergePage, utcThroughDate: utcThroughDate, formatKnownCost: formatKnownCost, signalRoute: signalRoute,
+    formatDuration: formatDuration });
 })();

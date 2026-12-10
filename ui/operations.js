@@ -149,6 +149,7 @@
     }
     function time(value) { return value ? (format.time ? format.time(value) : String(value)) : 'Unknown'; }
     function integer(value) { return value == null ? 'Unknown' : (format.integer ? format.integer(value) : String(value)); }
+    function duration(ms) { return window.CatalystOperationsModel.formatDuration(ms); }
     function cost(value, known, total) {
       return window.CatalystOperationsModel.formatKnownCost(value, known, total);
     }
@@ -628,7 +629,7 @@
           var modelsRoute = documentSearch(Object.assign({}, documentFilters, { runId: step.operationRunId }), { id: step.sourceDocumentId, tab: 'models', attemptId: step.processingAttemptId });
           return '<li><h5>' + esc(readable(step.stage)) + ' <span class="pill ' + badge + '">' + esc(readable(step.status)) + '</span></h5>' +
             '<dl class="fact-grid">' + documentTime('Started', step.startedAt) + documentTime('Finished', step.finishedAt) +
-            '<div><dt>Recorded duration</dt><dd>' + esc(step.durationMs == null ? 'Not recorded' : recorded(step.durationMs) + ' ms') + '</dd></div>' +
+            '<div><dt>Recorded duration</dt><dd>' + esc(step.durationMs == null ? 'Not recorded' : duration(step.durationMs)) + '</dd></div>' +
             '<div><dt>Input / output</dt><dd>' + esc(recorded(step.inputCount)) + ' / ' + esc(recorded(step.outputCount)) + '</dd></div>' +
             '<div><dt>Events inserted / reused</dt><dd>' + esc(recorded(step.eventsInserted)) + ' / ' + esc(recorded(step.eventsReused)) + '</dd></div></dl>' +
             (step.errorCode || step.errorMessage ? '<p class="panel-error">' + esc(recorded(step.errorCode)) + ' · ' + esc(recorded(step.errorMessage)) + '</p>' : '') +
@@ -754,7 +755,7 @@
         return '<article class="document-record" data-attempt-id="' + esc(item.id) + '" tabindex="-1"' + (selected ? ' aria-current="true"' : '') + '>' +
           '<strong>Attempt ' + esc(item.number) + ' · ' + esc(attemptStatusLabel(item.status)) + '</strong>' +
           (historicalError ? '<p class="muted">Historical error: a later attempt completed. The retry instruction below describes this earlier attempt.</p>' : '') +
-          '<p>Started ' + esc(time(item.startedAt)) + ' UTC · duration ' + esc(item.durationMs == null ? 'Unknown' : integer(item.durationMs) + ' ms') +
+          '<p>Started ' + esc(time(item.startedAt)) + ' UTC · duration ' + esc(item.durationMs == null ? 'Unknown' : duration(item.durationMs)) +
           (item.nextAttemptAt ? (historicalError ? ' · retry planned at the time ' : ' · next retry ') + esc(time(item.nextAttemptAt)) + ' UTC' : '') + '</p>' +
           '<p>Events inserted/reused: ' + esc(integer(item.eventsInserted)) + ' / ' + esc(integer(item.eventsReused)) +
           ' · <a href="?view=pipeline&runId=' + encodeURIComponent(item.runId) + '" data-operation-run-id="' + esc(item.runId) + '">Open operation run</a></p>' +
@@ -1302,7 +1303,7 @@
         : formatted + ' · ' + integer(known) + '/' + integer(expected) + ' ' + units;
     }
     function latencyValue(value) {
-      return value == null || !Number.isFinite(Number(value)) ? 'Unknown' : String(value) + ' ms';
+      return value == null || !Number.isFinite(Number(value)) ? 'Unknown' : duration(value);
     }
     function renderModelSummary(summary) {
       renderModelSelectionContext();
@@ -1355,7 +1356,7 @@
               '<td data-label="Operation">' + esc(item.operation) + '</td><td data-label="Model / associations">' + esc(item.model) + '<span class="cell-secondary">' + esc(item.provider) + '</span><details><summary>Recorded associations</summary>' + renderModelLinks(item) + '</details></td>' +
               '<td data-label="Outcome"><span class="pill ' + (item.success ? 'ok' : 'bad') + '">' + (item.success ? 'Success' : 'Failed') + '</span>' +
               (item.errorCode ? '<br>' + esc(item.errorCode) : '') + '</td>' +
-              '<td class="num" data-label="Latency">' + esc(item.latencyMs == null ? 'Unknown' : integer(item.latencyMs) + ' ms') + '</td>' +
+              '<td class="num" data-label="Latency">' + esc(item.latencyMs == null ? 'Unknown' : duration(item.latencyMs)) + '</td>' +
               '<td class="num" data-label="Input tokens">' + esc(integer(item.inputTokens)) + '</td><td class="num" data-label="Output tokens">' + esc(modelOutputTokens(item)) + '</td>' +
               '<td class="num" data-label="Estimated cost">' + esc(modelRowCost(item)) + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<p class="muted">No recorded model calls match these filters.</p>');
@@ -1395,7 +1396,7 @@
         (call.errorCode || call.errorMessage ? '<p class="panel-error">' + esc(call.errorCode || 'Error category not recorded') + ' · ' + esc(call.errorMessage || 'Error message not recorded') + '</p>' : '') +
         '</section>' + renderModelLinks(call) + '<dl class="model-detail-grid">' +
         [['Input tokens', integer(call.inputTokens)], ['Output tokens', modelOutputTokens(call)], ['Estimated cost', modelRowCost(call)],
-          ['Latency', call.latencyMs == null ? 'Unknown' : integer(call.latencyMs) + ' ms'],
+          ['Latency', call.latencyMs == null ? 'Unknown' : duration(call.latencyMs)],
           ['Prompt version', call.promptVersion], ['Extractor version', call.extractorVersion], ['Recorded at (UTC)', time(call.createdAt)],
           ['Call ID', call.id], ['Provider', call.provider], ['Operation', call.operation], ['Model', call.model], ['Outcome', call.success ? 'Success' : 'Failed'],
           ['Error category', call.errorCode], ['Safe error message', call.errorMessage]].map(function (entry) {
@@ -1844,7 +1845,7 @@
     }
     function runDuration(run) {
       if (run.durationMs == null) return 'Not recorded';
-      return integer(run.durationMs) + ' ms';
+      return duration(run.durationMs);
     }
     function storedLabel(run) {
       var stored = integer(run.added) + ' stored';
@@ -1944,7 +1945,7 @@
         return '<tr><td data-label="Provider run"><strong>' + esc(run.provider) + '</strong><br>' +
           '<button type="button" class="ghost" data-ingestion-select-id="' + esc(run.id) + '">Inspect ' + esc(run.id) + '</button></td>' +
           '<td data-label="Started / finished">' + esc(time(run.startedAt)) + '<br>' + esc(run.finishedAt ? time(run.finishedAt) : 'Not finished') +
-          '<br><span class="muted">' + esc(run.durationMs == null ? 'Not recorded' : integer(run.durationMs) + ' ms') + '</span></td>' +
+          '<br><span class="muted">' + esc(run.durationMs == null ? 'Not recorded' : duration(run.durationMs)) + '</span></td>' +
           '<td data-label="Outcome">' + esc(outcome) + '</td><td data-label="Source / operation">' + links + '</td></tr>';
       }).join('') + '</tbody></table></div>';
       if (ingestionError && ingestionItems.length) content += '<p class="panel-error">' + esc(ingestionError) + '</p>';
@@ -2048,7 +2049,7 @@
         phases.map(function (phase) { return '<li><strong>' + esc(phase.phase) + '</strong><br>Started: ' +
           esc(phase.startedAt ? time(phase.startedAt) : 'Not recorded') + ' · Finished: ' +
           esc(phase.finishedAt ? time(phase.finishedAt) : 'Not recorded') + ' · Duration: ' +
-          esc(phase.durationMs == null ? 'Not recorded' : integer(phase.durationMs) + ' ms') + '</li>'; }).join('') + '</ul></section>' : '';
+          esc(phase.durationMs == null ? 'Not recorded' : duration(phase.durationMs)) + '</li>'; }).join('') + '</ul></section>' : '';
       var documents = '<a href="?view=documents&amp;runId=' + encodeURIComponent(run.id) + '" data-cycle-documents-id="' +
         esc(run.id) + '">Inspect documents for this cycle</a>';
       var outcome = '<section class="run-outcome-summary" aria-label="Cycle outcome"><span class="pill ' + runStatusClass(run) + '">' +
@@ -2118,7 +2119,7 @@
       var records = [['Ingestion run ID', run.id], ['Provider', run.provider], ['Status', ingestionOutcomeLabel(run)],
         ['Started at (UTC)', run.startedAt ? time(run.startedAt) : 'Unknown'],
         ['Finished at (UTC)', run.finishedAt ? time(run.finishedAt) : 'Not finished'],
-        ['Duration', run.durationMs == null ? 'Not recorded' : integer(run.durationMs) + ' ms'],
+        ['Duration', run.durationMs == null ? 'Not recorded' : duration(run.durationMs)],
         ['Fetched / stored / duplicates', integer(run.fetched) + ' fetched · ' + storedLabel(run) + ' · ' + integer(run.duplicates) + ' duplicates'],
         ['Safe error category', run.errorCode], ['Safe error message', run.error]];
       var links = '<a href="?view=documents&amp;ingestionRunId=' + encodeURIComponent(run.id) + '" data-ingestion-source-id="' +

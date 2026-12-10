@@ -91,3 +91,13 @@ test('signal routes use only known local destinations and encode IDs as query va
   assert.ok(route({ code: 'AUTHENTICATION_FAILURE', provider: 'openai' }).startsWith('?view=models&'));
   assert.equal(route({ code: 'UNTRUSTED', url: 'https://evil.example' }), null);
 });
+
+test('durations read as milliseconds, seconds or minutes instead of raw millisecond counts', () => {
+  const formatDuration = helper('formatDuration');
+  assert.equal(formatDuration(422), '422 ms');
+  assert.equal(formatDuration(22254), '22.3 s');
+  assert.equal(formatDuration(59960), '1 min 0 s');
+  assert.equal(formatDuration(120000), '2 min 0 s');
+  assert.equal(formatDuration(null), 'Unknown');
+  assert.equal(formatDuration(-1), 'Unknown');
+});

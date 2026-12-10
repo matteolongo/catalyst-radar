@@ -1862,3 +1862,22 @@ test('access settings show pipeline concurrency and describe deployment as confi
   assert.match(dashboard.html('settingsConfig'), /concurrency 4/);
   assert.match(dashboard.html('settingsConfig'), /Configured for a single application instance/);
 });
+
+test('attempt durations are shown in readable units', async () => {
+  const dashboard = startOperations({ storedAdmin: 'admin-secret' });
+  await dashboard.openDocument(DOC_A, 'attempts');
+
+  assert.match(dashboard.html('documentAttempts'), /duration 3\.0 s/);
+  assert.doesNotMatch(dashboard.html('documentAttempts'), /3,000 ms/);
+});
+
+test('desktop layout keeps status pills whole and filter controls aligned', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, 'styles.css'), 'utf8');
+  // Next to an open document the list column is narrow; a status split across lines is hard to scan.
+  assert.match(css, /\.documents-table \.pill[^{]*\{[^}]*white-space: nowrap/);
+  // Help text under one field (Events type, Radar states) must not lift that control above its neighbours.
+  assert.match(css, /\.filter-grid \{[^}]*align-items: start/);
+  assert.match(css, /\.filter-grid > button[^{]*\{[^}]*align-self: end/);
+  // A rejected filter (aria-invalid) is marked on the field itself, not only in the message above the form.
+  assert.match(css, /\.filter-grid \[aria-invalid="true"\] \{[^}]*border-color: var\(--failure\)/);
+});
