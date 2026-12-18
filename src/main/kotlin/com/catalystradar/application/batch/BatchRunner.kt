@@ -10,6 +10,8 @@ import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.ExitCodeGenerator
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 
 /**
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Component
  * Enabled with catalyst.batch.enabled=true; the schedulers stay off.
  */
 @Component
+@Order(Ordered.LOWEST_PRECEDENCE)
 @ConditionalOnProperty(name = ["catalyst.batch.enabled"], havingValue = "true")
 class BatchRunner(
     private val pipeline: PipelineService,
