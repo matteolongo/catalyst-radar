@@ -431,6 +431,19 @@ logging raw provider payloads.
 
 ---
 
+### Batch mode (cron / CI hosts)
+
+Without an always-on process, run one cycle and exit:
+
+```bash
+CATALYST_BATCH=true SPRING_MAIN_WEB_APPLICATION_TYPE=none java -jar build/libs/catalyst-radar.jar
+```
+
+It runs one full pipeline cycle (ingestion, extraction, scoring) and then the daily snapshot pass, and exits
+with 0 (PARTIAL included) or 1 (a step failed or threw). Snapshots run even after a failed cycle, so the daily
+history stays continuous. Keep `catalyst.ingestion.enabled` and `catalyst.snapshots.enabled` off in this mode.
+Reads (`/v1/companies/{ticker}/timeline`) then come from a normal start against the same database.
+
 ## Domain model
 
 The central distinction in CatalystRadar is:
