@@ -124,6 +124,10 @@ catalyst:
     batch-size: 50
     max-attempts: 3
     retry-delay: PT1M
+  batch:
+    # One-shot mode for cron/CI hosts: one pipeline cycle + daily snapshots, then exit (0 ok, 1 failed).
+    # Pair with spring.main.web-application-type=none.
+    enabled: ${CATALYST_BATCH:false}
   snapshots:
     # Local-only daily recalculation; it never calls providers or the LLM.
     enabled: false
