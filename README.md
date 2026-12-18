@@ -436,7 +436,7 @@ logging raw provider payloads.
 Without an always-on process, run one cycle and exit:
 
 ```bash
-CATALYST_BATCH=true SPRING_MAIN_WEB_APPLICATION_TYPE=none java -jar build/libs/catalyst-radar.jar
+CATALYST_BATCH=true SPRING_MAIN_WEB_APPLICATION_TYPE=none java -jar build/libs/catalyst-radar-0.0.1-SNAPSHOT.jar
 ```
 
 It runs one full pipeline cycle (ingestion, extraction, scoring) and then the daily snapshot pass, and exits
