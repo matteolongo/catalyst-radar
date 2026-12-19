@@ -56,6 +56,7 @@ class FlywayMigrationTest : PostgresIntegrationTest() {
                 "api_clients",
                 "score_versions",
                 "source_document_unresolved_tickers",
+                "pipeline_lease",
                 "flyway_schema_history",
             ),
             tables,

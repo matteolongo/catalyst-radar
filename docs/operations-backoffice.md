@@ -133,7 +133,17 @@ fetched articles are registered like any other (already stored ones count as
 duplicates and are not extracted again), then the run drains the processing
 queue and rescores affected companies exactly as `POST /internal/ingestion/runs`
 does. It shares that run's guard, so it never overlaps a cycle: while one runs
-it answers `alreadyRunning: true`. `Prefer: respond-async` returns 202 with the
+it answers `alreadyRunning: true`.
+
+The guard also spans processes that share one database (for example the
+scheduled batch job and an operator's local instance): a run takes the
+`pipeline_lease` row (V12) with one atomic upsert, renews it every third of
+`catalyst.pipeline.lease-ttl` (default `PT10M`) and deletes it at the end; a
+crashed holder's lease expires. While another process holds it, a run answers
+`alreadyRunning: true`. Batch mode waits for the lease up to
+`catalyst.batch.lease-wait` (default `PT20M`, polling every
+`catalyst.batch.lease-poll`, `PT30S`) instead of skipping the day's cycle, and
+exits 1 if it never gets it. `Prefer: respond-async` returns 202 with the
 run id; the run appears under Pipeline runs.
 
 `lookback` is an ISO-8601 duration. Omitted, it is
