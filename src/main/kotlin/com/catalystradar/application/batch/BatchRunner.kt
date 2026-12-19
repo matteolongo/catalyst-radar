@@ -3,9 +3,11 @@ package com.catalystradar.application.batch
 import com.catalystradar.application.catalyst.DailySnapshotService
 import com.catalystradar.application.operations.OperationTrigger
 import com.catalystradar.application.pipeline.PipelineService
+import java.time.Duration
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.ExitCodeGenerator
@@ -26,6 +28,8 @@ import org.springframework.stereotype.Component
 class BatchRunner(
     private val pipeline: PipelineService,
     private val snapshots: DailySnapshotService,
+    @Value("\${catalyst.batch.lease-wait:PT20M}") private val leaseWait: Duration = Duration.ofMinutes(20),
+    @Value("\${catalyst.batch.lease-poll:PT30S}") private val leasePoll: Duration = Duration.ofSeconds(30),
 ) : ApplicationRunner, ExitCodeGenerator {
 
     private val log = LoggerFactory.getLogger(BatchRunner::class.java)
@@ -40,7 +44,15 @@ class BatchRunner(
     fun runOnce(): Int {
         var failed = false
         try {
-            val cycle = runBlocking { pipeline.runCycle(trigger = OperationTrigger.SCHEDULED) }
+            var cycle = runBlocking { pipeline.runCycle(trigger = OperationTrigger.SCHEDULED) }
+            // Another process on this database (an operator's local instance) holds the pipeline lease:
+            // wait for its run to end instead of skipping the day's cycle.
+            val deadline = System.nanoTime() + leaseWait.toNanos()
+            while (cycle.alreadyRunning && System.nanoTime() < deadline) {
+                log.info("batch pipeline cycle waiting: another run holds the pipeline lease")
+                Thread.sleep(leasePoll.toMillis())
+                cycle = runBlocking { pipeline.runCycle(trigger = OperationTrigger.SCHEDULED) }
+            }
             log.info(
                 "batch pipeline cycle finished status={} processed={} events={} rescored={}",
                 cycle.status,
@@ -48,7 +60,7 @@ class BatchRunner(
                 cycle.eventsExtracted,
                 cycle.companiesRescored,
             )
-            failed = cycle.status == "FAILED"
+            failed = cycle.status == "FAILED" || cycle.alreadyRunning
         } catch (e: CancellationException) {
             throw e
         } catch (e: RuntimeException) {

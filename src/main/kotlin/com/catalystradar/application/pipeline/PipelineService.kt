@@ -17,6 +17,7 @@ import com.catalystradar.persistence.document.DocumentProcessingStore
 import com.catalystradar.persistence.document.SourceDocumentCompanyStore
 import com.catalystradar.persistence.document.SourceDocumentStore
 import com.catalystradar.persistence.operations.DocumentStepStore
+import com.catalystradar.persistence.operations.PipelineLeaseStore
 import com.catalystradar.ports.EventExtractionProvider
 import jakarta.annotation.PreDestroy
 import kotlinx.coroutines.CoroutineScope
@@ -88,6 +89,7 @@ class PipelineService(
     private val steps: DocumentStepStore,
     extractionCache: ExtractionResultCache? = null,
     private val autoPromotion: AutoPromotionService? = null,
+    private val lease: PipelineLeaseStore? = null,
 ) {
     private val processor = DocumentProcessor(
         extraction, normalization, clustering, persistence, documents, documentCompanies, companies,
@@ -98,12 +100,35 @@ class PipelineService(
     private val log = LoggerFactory.getLogger(PipelineService::class.java)
     private val running = AtomicBoolean(false)
 
+    /** In-process flag first, then the database lease that also excludes other processes on this database. */
+    private fun acquireGuard(): Boolean {
+        if (!running.compareAndSet(false, true)) return false
+        val leased = try {
+            lease?.tryAcquire() ?: true
+        } catch (e: RuntimeException) {
+            running.set(false)
+            throw e
+        }
+        if (!leased) running.set(false)
+        return leased
+    }
+
+    private fun releaseGuard() {
+        try {
+            lease?.release()
+        } catch (e: RuntimeException) {
+            log.warn("pipeline lease release failed (it expires on its own): {}", e.message)
+        } finally {
+            running.set(false)
+        }
+    }
+
     suspend fun runCycle(now: Instant = Instant.now(), trigger: OperationTrigger = OperationTrigger.MANUAL): PipelineResult {
-        if (!running.compareAndSet(false, true)) return skipped()
+        if (!acquireGuard()) return skipped()
         return try {
             execute(now, trigger, startedRunId = null) { runId -> ingestion.ingestCycle(now, runId) }
         } finally {
-            running.set(false)
+            releaseGuard()
         }
     }
 
@@ -114,11 +139,11 @@ class PipelineService(
      */
     suspend fun runTickerCycle(ticker: String, from: Instant, now: Instant = Instant.now()): PipelineResult {
         val company = trackedCompany(ticker)
-        if (!running.compareAndSet(false, true)) return skipped()
+        if (!acquireGuard()) return skipped()
         return try {
             execute(now, OperationTrigger.MANUAL, startedRunId = null) { runId -> ingestion.ingestTicker(company.ticker, from, now, runId) }
         } finally {
-            running.set(false)
+            releaseGuard()
         }
     }
 
@@ -144,18 +169,18 @@ class PipelineService(
         launch(now, trigger) { runId -> ingestion.ingestCycle(now, runId) }
 
     private fun launch(now: Instant, trigger: OperationTrigger, ingest: suspend (UUID) -> IngestionCycleResult): PipelineResult {
-        if (!running.compareAndSet(false, true)) return skipped()
+        if (!acquireGuard()) return skipped()
         val id = try {
             recorder.begin(OperationKind.PIPELINE, trigger, now)
         } catch (e: RuntimeException) {
-            running.set(false)
+            releaseGuard()
             throw e
         }
         background.launch {
             try {
                 execute(now, trigger, startedRunId = id, ingest)
             } finally {
-                running.set(false)
+                releaseGuard()
             }
         }
         return PipelineResult("RUNNING", 0, 0, 0, runId = id)
@@ -166,11 +191,11 @@ class PipelineService(
      * cycle or another step; null when one is already running.
      */
     suspend fun <T> exclusively(block: suspend () -> T): T? {
-        if (!running.compareAndSet(false, true)) return null
+        if (!acquireGuard()) return null
         return try {
             block()
         } finally {
-            running.set(false)
+            releaseGuard()
         }
     }
 
@@ -399,7 +424,7 @@ class PipelineService(
                 eventsInserted = recordedCounts.eventsInserted, eventsReused = recordedCounts.eventsReused, runId = runId,
             )
         } finally {
-            running.set(false)
+            releaseGuard()
         }
     }
 
